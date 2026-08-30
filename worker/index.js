@@ -74,11 +74,11 @@ async function processEmail(emailId) {
     return;
   }
 
-  const [rows] = await pool.query('SELECT * FROM emails WHERE id = ?', [emailId]);
+  const { rows } = await pool.query('SELECT * FROM emails WHERE id = $1', [emailId]);
   const row = rows[0];
   if (!row) return;
 
-  await pool.query(`UPDATE emails SET status = 'Processing' WHERE id = ?`, [emailId]);
+  await pool.query(`UPDATE emails SET status = 'Processing' WHERE id = $1`, [emailId]);
 
   if (!transporter) {
     await initTransporter();
@@ -96,16 +96,16 @@ async function processEmail(emailId) {
 
     await pool.query(`
       UPDATE emails
-      SET status = 'Sent', sent_at = ?, message_id = ?, error = NULL
-      WHERE id = ?
+      SET status = 'Sent', sent_at = $1, message_id = $2, error = NULL
+      WHERE id = $3
     `, [new Date().toISOString().slice(0, 19).replace('T', ' '), info.messageId || null, emailId]);
 
     console.log(`Email sent: ${emailId} => ${info.messageId}`);
   } catch (error) {
     await pool.query(`
       UPDATE emails
-      SET status = 'Failed', error = ?, sent_at = NULL
-      WHERE id = ?
+      SET status = 'Failed', error = $1, sent_at = NULL
+      WHERE id = $2
     `, [error.message || 'Unknown error', emailId]);
     console.error(`Failed email ${emailId}: ${error.message}`);
   }
@@ -119,9 +119,9 @@ async function runLocalPollingLoop() {
     }
 
     try {
-      const [rows] = await pool.query(`
+      const { rows } = await pool.query(`
         SELECT * FROM emails
-        WHERE status = 'Scheduled' AND scheduled_at <= ?
+        WHERE status = 'Scheduled' AND scheduled_at <= $1
         ORDER BY scheduled_at ASC
         LIMIT 20
       `, [new Date().toISOString().slice(0, 19).replace('T', ' ')]);
@@ -130,7 +130,7 @@ async function runLocalPollingLoop() {
         await processEmail(row.id);
       }
     } catch (error) {
-      console.warn('Database polling skipped because MySQL is unavailable:', error.message);
+      console.warn('Database polling skipped because PostgreSQL is unavailable:', error.message);
     }
   }, 3000);
 }
@@ -168,7 +168,7 @@ async function startBullMQWorker() {
 
 const databaseReady = await ensureDatabaseSchema();
 if (!databaseReady) {
-  console.warn('Worker started in degraded mode without MySQL persistence.');
+  console.warn('Worker started in degraded mode without PostgreSQL persistence.');
 }
 await initTransporter();
 const hasRedis = await checkRedis();

@@ -31,7 +31,7 @@ let queueRuntime = { mode: 'local', jobs: new Map() };
 function requireDatabase(res) {
   if (!isDatabaseReady()) {
     res.status(503).json({
-      error: 'MySQL is unavailable. Start MySQL to enable scheduling persistence.',
+      error: 'PostgreSQL is unavailable. Start PostgreSQL to enable scheduling persistence.',
     });
     return false;
   }
@@ -75,7 +75,7 @@ app.get('/api/health', (req, res) => {
 app.get('/api/admin/queues', async (req, res) => {
   if (!requireDatabase(res)) return;
 
-  const [counts] = await pool.query(`
+  const { rows: counts } = await pool.query(`
     SELECT status, COUNT(*) as count FROM emails GROUP BY status
   `);
 
@@ -107,14 +107,14 @@ app.get('/api/emails', async (req, res) => {
   const search = buildSearchTerm(req.query.search || '');
 
   const query = search
-    ? `SELECT * FROM emails WHERE LOWER(subject) LIKE LOWER(?) OR LOWER(from_email) LIKE LOWER(?) OR LOWER(to_email) LIKE LOWER(?) OR LOWER(body) LIKE LOWER(?) ORDER BY scheduled_at DESC`
+    ? `SELECT * FROM emails WHERE LOWER(subject) LIKE LOWER($1) OR LOWER(from_email) LIKE LOWER($2) OR LOWER(to_email) LIKE LOWER($3) OR LOWER(body) LIKE LOWER($4) ORDER BY scheduled_at DESC`
     : 'SELECT * FROM emails ORDER BY scheduled_at DESC';
 
   const params = search
     ? [`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`]
     : [];
 
-  const [rows] = await pool.query(query, params);
+  const { rows } = await pool.query(query, params);
   res.json({ emails: rows.map(normalizeEmailRecord) });
 });
 
@@ -126,12 +126,12 @@ app.get('/api/emails/search', async (req, res) => {
     return res.json({ emails: [] });
   }
 
-  const [rows] = await pool.query(`
+  const { rows } = await pool.query(`
     SELECT * FROM emails
-    WHERE LOWER(subject) LIKE LOWER(?)
-       OR LOWER(from_email) LIKE LOWER(?)
-       OR LOWER(to_email) LIKE LOWER(?)
-       OR LOWER(body) LIKE LOWER(?)
+     WHERE LOWER(subject) LIKE LOWER($1)
+       OR LOWER(from_email) LIKE LOWER($2)
+       OR LOWER(to_email) LIKE LOWER($3)
+       OR LOWER(body) LIKE LOWER($4)
     ORDER BY scheduled_at DESC
   `, [`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`]);
 
@@ -141,7 +141,7 @@ app.get('/api/emails/search', async (req, res) => {
 app.get('/api/emails/:id', async (req, res) => {
   if (!requireDatabase(res)) return;
 
-  const [rows] = await pool.query('SELECT * FROM emails WHERE id = ?', [req.params.id]);
+  const { rows } = await pool.query('SELECT * FROM emails WHERE id = $1', [req.params.id]);
   const row = rows[0];
   if (!row) return res.status(404).json({ error: 'Email not found' });
   res.json(normalizeEmailRecord(row));
@@ -180,7 +180,7 @@ app.post('/api/emails', async (req, res) => {
 
   await pool.query(`
     INSERT INTO emails (id, from_email, to_email, subject, body, scheduled_at, status, created_at, sent_at, message_id, error)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
   `, [row.id, row.from_email, row.to_email, row.subject, row.body, row.scheduled_at, row.status, row.created_at, row.sent_at, row.message_id, row.error]);
 
   if (queueRuntime.mode === 'redis' && queueRuntime.queue) {
@@ -221,7 +221,7 @@ app.delete('/api/emails/:id', async (req, res) => {
   if (!requireDatabase(res)) return;
 
   const { id } = req.params;
-  const [rows] = await pool.query('SELECT * FROM emails WHERE id = ?', [id]);
+  const { rows } = await pool.query('SELECT * FROM emails WHERE id = $1', [id]);
   const row = rows[0];
 
   if (!row) {
@@ -232,7 +232,7 @@ app.delete('/api/emails/:id', async (req, res) => {
     return res.status(400).json({ error: 'Cannot delete already sent email' });
   }
 
-  await pool.query('DELETE FROM emails WHERE id = ?', [id]);
+  await pool.query('DELETE FROM emails WHERE id = $1', [id]);
 
   if (queueRuntime.mode === 'redis' && queueRuntime.queue) {
     await queueRuntime.queue.remove(id);

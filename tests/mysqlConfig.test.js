@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 
 import { buildDatabaseConfig, ensureDatabaseSchema } from '../server/db.js';
 
-test('buildDatabaseConfig reads MySQL environment settings', () => {
+test('buildDatabaseConfig reads PostgreSQL environment settings', () => {
   const previousEnv = { ...process.env };
 
-  process.env.MYSQL_HOST = 'localhost';
-  process.env.MYSQL_PORT = '3306';
-  process.env.MYSQL_USER = 'app_user';
-  process.env.MYSQL_PASSWORD = 'secret';
-  process.env.MYSQL_DATABASE = 'scheduled_emails';
+  process.env.PGHOST = 'localhost';
+  process.env.PGPORT = '5432';
+  process.env.PGUSER = 'app_user';
+  process.env.PGPASSWORD = 'secret';
+  process.env.PGDATABASE = 'scheduled_emails';
 
   const config = buildDatabaseConfig();
 
   assert.equal(config.host, 'localhost');
-  assert.equal(config.port, 3306);
+  assert.equal(config.port, 5432);
   assert.equal(config.user, 'app_user');
   assert.equal(config.password, 'secret');
   assert.equal(config.database, 'scheduled_emails');
@@ -23,7 +23,7 @@ test('buildDatabaseConfig reads MySQL environment settings', () => {
   process.env = previousEnv;
 });
 
-test('ensureDatabaseSchema does not crash when MySQL is unavailable', async () => {
+test('ensureDatabaseSchema does not crash when PostgreSQL is unavailable', async () => {
   await assert.doesNotReject(async () => {
     await ensureDatabaseSchema();
   });

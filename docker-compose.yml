@@ -1,15 +1,16 @@
 services:
-  mysql:
-    image: mysql:8.0
+  postgres:
+    image: postgres:16-alpine
     environment:
-      MYSQL_ROOT_PASSWORD: scheduled_email_dev
-      MYSQL_DATABASE: scheduled_emails
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: scheduled_email_dev
+      POSTGRES_DB: scheduled_emails
     ports:
-      - "3306:3306"
+      - "5432:5432"
     volumes:
-      - mail_scheduler_mysql:/var/lib/mysql
+      - mail_scheduler_postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pscheduled_email_dev"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d scheduled_emails"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -22,5 +23,5 @@ services:
       - mail_scheduler_redis:/data
 
 volumes:
-  mail_scheduler_mysql:
+  mail_scheduler_postgres:
   mail_scheduler_redis:

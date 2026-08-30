@@ -5,48 +5,46 @@ This project is a working prototype for a scheduled email management app based o
 ## Stack
 - Express.js API
 - Redis + BullMQ
-- MySQL database for durable persistence
+- PostgreSQL database for durable persistence
 - React frontend
 - Nodemailer + Ethereal SMTP for demo email delivery
 
 ## Prerequisites
 - Node.js 18+
 - Redis running locally on port 6379
-- MySQL server running locally or in a cloud instance
+- PostgreSQL server running locally or in a cloud instance
 
-## MySQL setup
-Create a MySQL database and update the variables in the `.env` file:
+## PostgreSQL setup
+For local development, use the PostgreSQL settings in `.env`:
 
 ```env
-MYSQL_HOST=127.0.0.1
-MYSQL_PORT=3306
-MYSQL_USER=root
-MYSQL_PASSWORD=your_mysql_password
-MYSQL_DATABASE=scheduled_emails
+PGHOST=127.0.0.1
+PGPORT=5432
+PGUSER=postgres
+PGPASSWORD=your_postgres_password
+PGDATABASE=scheduled_emails
 ```
 
-Then create the database if it doesn't exist:
+If PostgreSQL is installed directly, create the database if it does not exist:
 
 ```sql
 CREATE DATABASE scheduled_emails;
 ```
 
-## Start Redis
-On macOS/Linux:
-```bash
-redis-server
-```
-
-On Windows, start Redis from your installation or use a local Redis service.
-
-## Run MySQL and Redis with Docker
-Docker is only needed locally. It provides the same MySQL and Redis dependencies without installing either service directly on Windows:
+## Run PostgreSQL and Redis with Docker
+Docker is only needed locally. It provides the same PostgreSQL and Redis dependencies without installing either service directly on Windows:
 
 ```bash
 docker compose up -d
 ```
 
 Copy `.env.example` to `.env` before starting the app. The compose file creates the `scheduled_emails` database with the development password shown in that example.
+
+To stop the local services:
+
+```bash
+docker compose down
+```
 
 ## Install dependencies
 ```bash
@@ -69,9 +67,9 @@ http://localhost:5173
 ```
 
 ## Deploy on Render
-The repository includes `render.yaml` with a web service for the API/frontend and a background worker for BullMQ. Add the Redis, MySQL, and SMTP environment values in Render, then create the services from the blueprint.
+The repository includes `render.yaml` with a web service for the API/frontend and a background worker for BullMQ. Add the managed PostgreSQL `DATABASE_URL`, Redis `REDIS_URL`, and SMTP values in Render, then create the services from the blueprint.
 
-Do not use the local Docker MySQL container as Render production storage. Use a managed MySQL provider and managed Redis, then enter their connection values in both Render services. Render supplies `PORT` automatically.
+Do not use the local Docker PostgreSQL container as Render production storage. Use a managed PostgreSQL provider and managed Redis, then enter the PostgreSQL `DATABASE_URL` and Redis connection values in both Render services. Render supplies `PORT` automatically.
 
 The web service runs `npm ci && npm run render-build` during deployment and `npm start` at runtime. The worker runs `npm ci` and `npm run worker`.
 
@@ -83,6 +81,6 @@ The web service runs `npm ci && npm run render-build` during deployment and `npm
 - DELETE /api/emails/:id
 
 ## Notes
-The application stores scheduled email records in MySQL and uses BullMQ with Redis for delayed job scheduling.
+The application stores scheduled email records in PostgreSQL and uses BullMQ with Redis for delayed job scheduling.
 
 This is designed as a demo, not a production-grade system. It demonstrates scheduling, asynchronous processing, and queue-based delivery.
