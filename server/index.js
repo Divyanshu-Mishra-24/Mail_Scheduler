@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { createBullBoard } from '@bull-board/api';
@@ -13,6 +15,8 @@ dotenv.config();
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const distPath = path.join(projectRoot, 'dist');
 const queueAdapter = new ExpressAdapter();
 queueAdapter.setBasePath('/admin/queues');
 
@@ -56,6 +60,8 @@ await ensureDatabaseSchema();
 
 app.use(cors());
 app.use(express.json());
+
+app.use(express.static(distPath));
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -237,22 +243,27 @@ app.delete('/api/emails/:id', async (req, res) => {
   res.json({ message: 'Email cancelled successfully' });
 });
 
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/admin/')) {
+    return next();
+  }
+
+  res.sendFile(path.join(distPath, 'index.html'), (error) => {
+    if (error) next();
+  });
+});
+
 await initQueueRuntime();
 
 const startServer = () => new Promise((resolve, reject) => {
-  const server = app.listen(port, () => {
-    console.log(`API running on http://localhost:${port}`);
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(`Web server running on port ${port}`);
     resolve(server);
   });
 
   server.on('error', (error) => {
     if (error && error.code === 'EADDRINUSE') {
-      console.warn(`Port ${port} is already in use. Retrying with fallback port 3002...`);
-      const fallback = app.listen(3002, () => {
-        console.log(`API running on http://localhost:3002`);
-        resolve(fallback);
-      });
-      fallback.on('error', (fallbackError) => reject(fallbackError));
+      reject(error);
       return;
     }
     reject(error);

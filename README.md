@@ -39,6 +39,15 @@ redis-server
 
 On Windows, start Redis from your installation or use a local Redis service.
 
+## Run MySQL and Redis with Docker
+Docker is only needed locally. It provides the same MySQL and Redis dependencies without installing either service directly on Windows:
+
+```bash
+docker compose up -d
+```
+
+Copy `.env.example` to `.env` before starting the app. The compose file creates the `scheduled_emails` database with the development password shown in that example.
+
 ## Install dependencies
 ```bash
 npm install
@@ -58,6 +67,13 @@ Then visit:
 ```text
 http://localhost:5173
 ```
+
+## Deploy on Render
+The repository includes `render.yaml` with a web service for the API/frontend and a background worker for BullMQ. Add the Redis, MySQL, and SMTP environment values in Render, then create the services from the blueprint.
+
+Do not use the local Docker MySQL container as Render production storage. Use a managed MySQL provider and managed Redis, then enter their connection values in both Render services. Render supplies `PORT` automatically.
+
+The web service runs `npm ci && npm run render-build` during deployment and `npm start` at runtime. The worker runs `npm ci` and `npm run worker`.
 
 ## API endpoints
 - GET /api/health

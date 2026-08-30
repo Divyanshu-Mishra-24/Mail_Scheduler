@@ -15,6 +15,28 @@ function formatDate(dateValue) {
   return Number.isNaN(date.getTime()) ? dateValue : date.toLocaleString();
 }
 
+async function readApiResponse(response) {
+  const contentType = response.headers.get('content-type') || '';
+  const body = await response.text();
+  let data = {};
+
+  if (body && contentType.includes('application/json')) {
+    try {
+      data = JSON.parse(body);
+    } catch {
+      throw new Error(`Server returned invalid JSON (${response.status})`);
+    }
+  } else if (body) {
+    throw new Error(`Server returned a non-JSON response (${response.status})`);
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || `Request failed (${response.status})`);
+  }
+
+  return data;
+}
+
 export default function App() {
   const [emails, setEmails] = useState([]);
   const [search, setSearch] = useState('');
@@ -35,11 +57,7 @@ export default function App() {
         : '/api/emails';
 
       const response = await fetch(endpoint);
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to load emails');
-      }
-
+      const data = await readApiResponse(response);
       const rows = data.emails || [];
       setEmails(filterEmailsByStatus(rows, statusFilter));
     } catch (err) {
@@ -52,8 +70,7 @@ export default function App() {
   async function fetchQueueSummary() {
     try {
       const response = await fetch('/api/admin/queues');
-      const data = await response.json();
-      if (!response.ok) throw new Error('Unable to load queue state');
+      const data = await readApiResponse(response);
       setQueueSummary(data.summary || { scheduled: 0, processing: 0, sent: 0, failed: 0 });
       setQueueMode(data.mode || 'local');
     } catch (err) {
@@ -83,11 +100,7 @@ export default function App() {
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to schedule email');
-      }
-
+      await readApiResponse(response);
       setForm(initialForm);
       await fetchEmails();
       await fetchQueueSummary();
@@ -101,10 +114,7 @@ export default function App() {
   async function handleDelete(id) {
     try {
       const response = await fetch(`/api/emails/${id}`, { method: 'DELETE' });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to delete email');
-      }
+      await readApiResponse(response);
       await fetchEmails();
       await fetchQueueSummary();
     } catch (err) {

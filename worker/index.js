@@ -9,6 +9,7 @@ dotenv.config();
 const redisConnection = new IORedis(process.env.REDIS_URL || 'redis://localhost:6379', {
   lazyConnect: true,
   maxRetriesPerRequest: 1,
+  tls: process.env.REDIS_URL?.startsWith('rediss://') ? {} : undefined,
 });
 redisConnection.on('error', () => {});
 

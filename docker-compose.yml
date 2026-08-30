@@ -1,0 +1,26 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: scheduled_email_dev
+      MYSQL_DATABASE: scheduled_emails
+    ports:
+      - "3306:3306"
+    volumes:
+      - mail_scheduler_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pscheduled_email_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - mail_scheduler_redis:/data
+
+volumes:
+  mail_scheduler_mysql:
+  mail_scheduler_redis:

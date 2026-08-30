@@ -8,8 +8,9 @@
     "cleanup:ports": "node scripts/cleanup-ports.mjs",
     "server": "node server/index.js",
     "worker": "node worker/index.js",
+    "start": "node server/index.js",
     "dev": "npm run cleanup:ports && concurrently \"node server/index.js\" \"node worker/index.js\" \"vite --host 0.0.0.0 --port 5173\"",
-    "start": "npm run cleanup:ports && npm run build && concurrently \"node server/index.js\" \"node worker/index.js\" \"vite --host 0.0.0.0 --port 5173\""
+    "render-build": "npm run build"
   },
   "dependencies": {
     "@bull-board/api": "^9.5.0",
